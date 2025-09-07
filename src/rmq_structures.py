@@ -126,23 +126,26 @@ class FullTableRMQ(BaseRMQIndices):
       running_min = np.minimum.accumulate(subarray)
       self.FT[i, i:] = running_min
   
+  ''' 
+  There is no good and fast vectorized solution to it. Hence using numba for speeding it up
+  Numba can probably further speed up other computations too, but not needed at this point 
+  '''
+  @staticmethod
+  @numba.njit
+  def compute_FT(data: np.ndarray) -> np.ndarray:
+    n = len(data)
+    FT = np.zeros((n, n), dtype = np.int32)
+    for i in range(0, n):
+      min_index, min_val = i, data[i]
+      FT[i, i] = i
+      for j in range(i+1, n):
+        if data[j] < min_val:
+          min_index, min_val = j, data[j]
+        FT[i, j] = min_index
+    return FT
+  
   def _preprocess_indices(self) -> None:
-    ''' There is no good and fast vectorized solution to it. Hence using numba for speeding it up
-    Numba can probably further speed up other computations too, but not needed at this point '''
-    @numba.njit
-    def compute_FT(data: np.ndarray) -> np.ndarray:
-      n = len(data)
-      FT = np.zeros((n, n), dtype = np.int32)
-      for i in range(0, n):
-        min_index, min_val = i, data[i]
-        FT[i, i] = i
-        for j in range(i+1, n):
-          if data[j] < min_val:
-            min_index, min_val = j, data[j]
-          FT[i, j] = min_index
-      return FT
-    
-    self.FT = compute_FT(self.data)
+    self.FT = self.compute_FT(self.data)
   
   def query_min_index_and_value(self, i: int, j: int) -> Tuple[Optional[int], int | float]:
     if self.store_indices:
